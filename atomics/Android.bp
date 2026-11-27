@@ -1,0 +1,12 @@
+cc_library_shared {
+    name: "libmusashi_atomics",
+    vendor: true,
+    compile_multilib: "both",
+    srcs: ["legacy_atomics.c"],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fvisibility=hidden",
+    ],
+}

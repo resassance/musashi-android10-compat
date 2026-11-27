@@ -20,3 +20,12 @@ c++ -std=c++17 graphics/graphic-buffer-lock-bridge.cpp graphics/graphic-buffer-l
 ## MediaTek logging
 
 `xlog/` contains a Soong module for `libmusashi_xlog.so`. It provides `__xlog_buf_printf` for legacy drivers and forwards text messages through Android 10's `liblog`. A device build can add the module to `PRODUCT_PACKAGES` and add it to the dependencies of the affected vendor libraries during extraction. The adapter links against Android API 29 for ARM and ARM64. `xlog/xlog_test.c` exercises filtering, formatting, truncation, and write results using a test logging backend.
+
+## Legacy atomics
+
+`atomics/` contains a Soong module for `libmusashi_atomics.so` with `android_atomic_acquire_load`, `android_atomic_inc`, and `android_atomic_dec`. Add the module to `PRODUCT_PACKAGES` and add its shared-library dependency to the ARM and ARM64 copies of `hwcomposer.mt6735m.so` and `libgui_ext.so` during vendor extraction. The Android 29 builds preserve the stock barrier order for both architectures. The standalone test checks return values, 32-bit wraparound, and concurrent updates.
+
+```sh
+cc -std=c11 -pthread atomics/legacy_atomics.c atomics/legacy_atomics_test.c -o /tmp/musashi-atomics-test
+/tmp/musashi-atomics-test
+```
