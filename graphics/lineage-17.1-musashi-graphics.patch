@@ -1,0 +1,127 @@
+diff --git a/libs/ui/Android.bp b/libs/ui/Android.bp
+index 7d7d78b..d699e02 100644
+--- a/libs/ui/Android.bp
++++ b/libs/ui/Android.bp
+@@ -76,6 +76,7 @@ cc_library_shared {
+         "GraphicBuffer.cpp",
+         "GraphicBufferAllocator.cpp",
+         "GraphicBufferMapper.cpp",
++        "GraphicBufferMapperLegacy.cpp",
+         "HdrCapabilities.cpp",
+         "PixelFormat.cpp",
+         "PublicFormat.cpp",
+diff --git a/libs/ui/GraphicBufferMapper.cpp b/libs/ui/GraphicBufferMapper.cpp
+index 25b7247..86c27c3 100644
+--- a/libs/ui/GraphicBufferMapper.cpp
++++ b/libs/ui/GraphicBufferMapper.cpp
+@@ -44,6 +44,15 @@ namespace android {
+ 
+ ANDROID_SINGLETON_STATIC_INSTANCE( GraphicBufferMapper )
+ 
++static_assert(sizeof(GraphicBufferMapper) == sizeof(void*),
++              "GraphicBufferMapper must fit into the legacy allocation");
++static_assert(alignof(GraphicBufferMapper) == alignof(void*),
++              "GraphicBufferMapper must retain the legacy alignment");
++
++namespace {
++GraphicBufferMapper::Version mapperVersion = GraphicBufferMapper::GRALLOC_3;
++}
++
+ void GraphicBufferMapper::preloadHal() {
+     Gralloc2Mapper::preload();
+     Gralloc3Mapper::preload();
+@@ -51,16 +60,19 @@ void GraphicBufferMapper::preloadHal() {
+ 
+ GraphicBufferMapper::GraphicBufferMapper() {
+     mMapper = std::make_unique<const Gralloc3Mapper>();
+-    if (!mMapper->isLoaded()) {
++    const bool gralloc3Loaded = mMapper->isLoaded();
++    if (!gralloc3Loaded) {
+         mMapper = std::make_unique<const Gralloc2Mapper>();
+-        mMapperVersion = Version::GRALLOC_2;
+-    } else {
+-        mMapperVersion = Version::GRALLOC_3;
+     }
+ 
+     if (!mMapper->isLoaded()) {
+         LOG_ALWAYS_FATAL("gralloc-mapper is missing");
+     }
++    mapperVersion = gralloc3Loaded ? GRALLOC_3 : GRALLOC_2;
++}
++
++GraphicBufferMapper::Version GraphicBufferMapper::getMapperVersion() const {
++    return mapperVersion;
+ }
+ 
+ status_t GraphicBufferMapper::importBuffer(buffer_handle_t rawHandle,
+diff --git a/libs/ui/GraphicBufferMapperLegacy.cpp b/libs/ui/GraphicBufferMapperLegacy.cpp
+new file mode 100644
+index 0000000..ac786df
+--- /dev/null
++++ b/libs/ui/GraphicBufferMapperLegacy.cpp
+@@ -0,0 +1,43 @@
++struct native_handle;
++struct android_ycbcr;
++
++namespace android {
++class GraphicBufferMapper;
++class Rect;
++}
++
++static_assert(sizeof(int) == 4 && sizeof(unsigned int) == 4,
++              "Gralloc usage flags require 32-bit integers");
++
++extern "C" int lock_android10(android::GraphicBufferMapper* mapper,
++                              const native_handle* handle, unsigned int usage,
++                              const android::Rect& bounds, void** address,
++                              int* bytes_per_pixel, int* bytes_per_stride)
++    __asm__("_ZN7android19GraphicBufferMapper4lockEPK13native_handlejRKNS_4RectEPPvPiS9_");
++
++extern "C" __attribute__((visibility("default"))) int lock_legacy(
++    android::GraphicBufferMapper* mapper, const native_handle* handle, int usage,
++    const android::Rect& bounds, void** address)
++    __asm__("_ZN7android19GraphicBufferMapper4lockEPK13native_handleiRKNS_4RectEPPv");
++
++extern "C" int lock_legacy(android::GraphicBufferMapper* mapper, const native_handle* handle,
++                           int usage, const android::Rect& bounds, void** address) {
++    return lock_android10(mapper, handle, static_cast<unsigned int>(usage), bounds, address,
++                          nullptr, nullptr);
++}
++
++extern "C" int lock_ycbcr_android10(android::GraphicBufferMapper* mapper,
++                                    const native_handle* handle, unsigned int usage,
++                                    const android::Rect& bounds, android_ycbcr* data)
++    __asm__("_ZN7android19GraphicBufferMapper9lockYCbCrEPK13native_handlejRKNS_4RectEP13android_ycbcr");
++
++extern "C" __attribute__((visibility("default"))) int lock_ycbcr_legacy(
++    android::GraphicBufferMapper* mapper, const native_handle* handle, int usage,
++    const android::Rect& bounds, android_ycbcr* data)
++    __asm__("_ZN7android19GraphicBufferMapper9lockYCbCrEPK13native_handleiRKNS_4RectEP13android_ycbcr");
++
++extern "C" int lock_ycbcr_legacy(android::GraphicBufferMapper* mapper,
++                                 const native_handle* handle, int usage,
++                                 const android::Rect& bounds, android_ycbcr* data) {
++    return lock_ycbcr_android10(mapper, handle, static_cast<unsigned int>(usage), bounds, data);
++}
+diff --git a/libs/ui/include/ui/GraphicBufferMapper.h b/libs/ui/include/ui/GraphicBufferMapper.h
+index 2461454..24d8026 100644
+--- a/libs/ui/include/ui/GraphicBufferMapper.h
++++ b/libs/ui/include/ui/GraphicBufferMapper.h
+@@ -89,7 +89,7 @@ public:
+         return reinterpret_cast<const GrallocMapper&>(*mMapper);
+     }
+ 
+-    Version getMapperVersion() const { return mMapperVersion; }
++    Version getMapperVersion() const;
+ 
+ private:
+     friend class Singleton<GraphicBufferMapper>;
+@@ -97,8 +97,6 @@ private:
+     GraphicBufferMapper();
+ 
+     std::unique_ptr<const GrallocMapper> mMapper;
+-
+-    Version mMapperVersion;
+ };
+ 
+ // ---------------------------------------------------------------------------
