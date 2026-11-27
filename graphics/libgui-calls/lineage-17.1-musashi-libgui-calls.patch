@@ -1,0 +1,49 @@
+diff --git a/libs/gui/Android.bp b/libs/gui/Android.bp
+--- a/libs/gui/Android.bp
++++ b/libs/gui/Android.bp
+@@ -43,6 +43,8 @@
+         "LayerDebugInfo.cpp",
+         "LayerMetadata.cpp",
+         "LayerState.cpp",
++        "LegacyBufferQueue.cpp",
++        "LegacyBuiltInDisplay.cpp",
+         "LegacyDisplayInfo.cpp",
+         "StreamSplitter.cpp",
+         "Surface.cpp",
+diff --git a/libs/gui/LegacyBuiltInDisplay.cpp b/libs/gui/LegacyBuiltInDisplay.cpp
+new file mode 100644
+--- /dev/null
++++ b/libs/gui/LegacyBuiltInDisplay.cpp
+@@ -0,0 +1,12 @@
++#include <gui/SurfaceComposerClient.h>
++
++namespace android {
++__attribute__((visibility("default"))) sp<IBinder> getLegacyBuiltInDisplay(int id)
++        __asm__("musashi_get_legacy_built_in_display");
++
++sp<IBinder> getLegacyBuiltInDisplay(int id) {
++    constexpr int kLegacyPrimaryDisplay = 0;
++    return id == kLegacyPrimaryDisplay ? SurfaceComposerClient::getInternalDisplayToken()
++                                       : sp<IBinder>();
++}
++}
+diff --git a/libs/gui/LegacyBufferQueue.cpp b/libs/gui/LegacyBufferQueue.cpp
+new file mode 100644
+--- /dev/null
++++ b/libs/gui/LegacyBufferQueue.cpp
+@@ -0,0 +1,15 @@
++#include <gui/BufferQueue.h>
++#include <log/log.h>
++
++namespace android {
++class IGraphicBufferAlloc;
++}
++
++extern "C" __attribute__((visibility("default"))) void musashi_create_legacy_buffer_queue(
++        android::sp<android::IGraphicBufferProducer>* outProducer,
++        android::sp<android::IGraphicBufferConsumer>* outConsumer,
++        const android::sp<android::IGraphicBufferAlloc>& allocator) {
++    LOG_ALWAYS_FATAL_IF(allocator.get() != nullptr,
++                        "Musashi legacy BufferQueue requires the default allocator");
++    android::BufferQueue::createBufferQueue(outProducer, outConsumer, false);
++}

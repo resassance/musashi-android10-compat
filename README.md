@@ -13,7 +13,9 @@ c++ -std=c++17 graphics/graphic-buffer-lock-bridge.cpp graphics/graphic-buffer-l
 /tmp/musashi-graphics-test
 ```
 
-`graphics/display-info/` adds an adapter for stock `libgui_ext.so`. The stock caller expects the 48-byte Android 5.1 `DisplayInfo`, while Android 10 uses 56 bytes. The patch reads into the current type and copies the legacy fields. During vendor extraction, use `patchelf --rename-dynamic-symbols display-info-symbols.map` on the ARM and ARM64 copies of `libgui_ext.so` to route that import to the adapter. The patched library still needs to resolve the other legacy GUI imports and load in the Composer process. The conversion was tested on Linux and under ARM and ARM64 emulation.
+`graphics/display-info/` adds an adapter for stock `libgui_ext.so`. The stock caller expects the 48-byte Android 5.1 `DisplayInfo`, while Android 10 uses 56 bytes. The patch reads into the current type and copies the legacy fields. During vendor extraction, use `patchelf --rename-dynamic-symbols display-info-symbols.map` on the ARM and ARM64 copies of `libgui_ext.so` to route that import to the adapter. The conversion was tested on Linux and under ARM and ARM64 emulation.
+
+`graphics/libgui-calls/` adds adapters for the stock primary-display lookup and buffer-queue creation. Apply its patch after the `DisplayInfo` patch. During vendor extraction, apply `libgui-call-symbols.map` with `patchelf --rename-dynamic-symbols` to those same two copies of `libgui_ext.so`. The display adapter maps legacy ID `0` to the internal display token and returns an empty token for other IDs. The queue adapter uses the default allocator and the non-SurfaceFlinger consumer mode, as required by these callers. Both adapters were tested on Linux and under ARM and ARM64 emulation. Integration with the Composer process remains unverified.
 
 ## MediaTek logging
 
