@@ -1,0 +1,63 @@
+diff --git a/libs/gui/Android.bp b/libs/gui/Android.bp
+index a63412e..2168d5a 100644
+--- a/libs/gui/Android.bp
++++ b/libs/gui/Android.bp
+@@ -43,6 +43,7 @@ cc_defaults {
+         "LayerDebugInfo.cpp",
+         "LayerMetadata.cpp",
+         "LayerState.cpp",
++        "LegacyDisplayInfo.cpp",
+         "StreamSplitter.cpp",
+         "Surface.cpp",
+         "SurfaceControl.cpp",
+diff --git a/libs/gui/LegacyDisplayInfo.cpp b/libs/gui/LegacyDisplayInfo.cpp
+new file mode 100644
+index 0000000..fd22444
+--- /dev/null
++++ b/libs/gui/LegacyDisplayInfo.cpp
+@@ -0,0 +1,45 @@
++#include <stddef.h>
++#include <stdint.h>
++#include <string.h>
++
++#include <gui/SurfaceComposerClient.h>
++#include <ui/DisplayInfo.h>
++#include <utils/Errors.h>
++
++namespace {
++struct LegacyDisplayInfo {
++    uint32_t w;
++    uint32_t h;
++    float xdpi;
++    float ydpi;
++    float fps;
++    float density;
++    uint8_t orientation;
++    bool secure;
++    uint8_t reserved[6];
++    int64_t appVsyncOffset;
++    int64_t presentationDeadline;
++};
++
++static_assert(sizeof(LegacyDisplayInfo) == 48, "Legacy display info ABI");
++static_assert(offsetof(LegacyDisplayInfo, appVsyncOffset) == 32, "Legacy timing layout");
++}
++
++extern "C" __attribute__((visibility("default"))) android::status_t musashi_get_legacy_display_info(
++        const android::sp<android::IBinder>& display, void* legacyInfo) {
++    if (!legacyInfo) {
++        return android::BAD_VALUE;
++    }
++
++    android::DisplayInfo current;
++    const auto status = android::SurfaceComposerClient::getDisplayInfo(display, &current);
++    if (status != android::NO_ERROR) {
++        return status;
++    }
++
++    const LegacyDisplayInfo legacy{current.w, current.h, current.xdpi, current.ydpi, current.fps,
++                                   current.density, current.orientation, current.secure, {},
++                                   current.appVsyncOffset, current.presentationDeadline};
++    memcpy(legacyInfo, &legacy, sizeof(legacy));
++    return status;
++}

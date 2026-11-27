@@ -13,6 +13,8 @@ c++ -std=c++17 graphics/graphic-buffer-lock-bridge.cpp graphics/graphic-buffer-l
 /tmp/musashi-graphics-test
 ```
 
+`graphics/display-info/` adds an adapter for stock `libgui_ext.so`. The stock caller expects the 48-byte Android 5.1 `DisplayInfo`, while Android 10 uses 56 bytes. The patch reads into the current type and copies the legacy fields. During vendor extraction, use `patchelf --rename-dynamic-symbols display-info-symbols.map` on the ARM and ARM64 copies of `libgui_ext.so` to route that import to the adapter. The patched library still needs to resolve the other legacy GUI imports and load in the Composer process. The conversion was tested on Linux and under ARM and ARM64 emulation.
+
 ## MediaTek logging
 
 `xlog/` contains a Soong module for `libmusashi_xlog.so`. It provides `__xlog_buf_printf` for legacy drivers and forwards text messages through Android 10's `liblog`. A device build can add the module to `PRODUCT_PACKAGES` and add it to the dependencies of the affected vendor libraries during extraction. The adapter links against Android API 29 for ARM and ARM64. `xlog/xlog_test.c` exercises filtering, formatting, truncation, and write results using a test logging backend.
