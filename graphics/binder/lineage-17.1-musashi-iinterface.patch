@@ -1,0 +1,17 @@
+diff --git a/libs/binder/IInterface.cpp b/libs/binder/IInterface.cpp
+--- a/libs/binder/IInterface.cpp
++++ b/libs/binder/IInterface.cpp
+@@ -44,6 +44,13 @@
+ }
+ 
+ 
++__attribute__((visibility("default"))) sp<IBinder> legacyInterfaceAsBinder(IInterface* interface)
++        __asm__("_ZN7android10IInterface8asBinderEv");
++
++sp<IBinder> legacyInterfaceAsBinder(IInterface* interface) {
++    return IInterface::asBinder(interface);
++}
++
+ // ---------------------------------------------------------------------------
+ 
+ }; // namespace android

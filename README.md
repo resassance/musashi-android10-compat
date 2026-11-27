@@ -17,6 +17,8 @@ c++ -std=c++17 graphics/graphic-buffer-lock-bridge.cpp graphics/graphic-buffer-l
 
 `graphics/libgui-calls/` adds adapters for the stock primary-display lookup and buffer-queue creation. Apply its patch after the `DisplayInfo` patch. During vendor extraction, apply `libgui-call-symbols.map` with `patchelf --rename-dynamic-symbols` to those same two copies of `libgui_ext.so`. The display adapter maps legacy ID `0` to the internal display token and returns an empty token for other IDs. The queue adapter uses the default allocator and the non-SurfaceFlinger consumer mode, as required by these callers. Both adapters were tested on Linux and under ARM and ARM64 emulation. Integration with the Composer process remains unverified.
 
+`graphics/binder/` restores the legacy `IInterface::asBinder()` entry point in Android 10's `libbinder`. It delegates to the current static overload and keeps the original return type and symbol name. The stock `GuiExtService::dump` still requires `PermissionCache` from the framework build of `libbinder` to check `android.permission.DUMP`. Service registration and the Composer runtime remain unverified.
+
 ## MediaTek logging
 
 `xlog/` contains a Soong module for `libmusashi_xlog.so`. It provides `__xlog_buf_printf` for legacy drivers and forwards text messages through Android 10's `liblog`. A device build can add the module to `PRODUCT_PACKAGES` and add it to the dependencies of the affected vendor libraries during extraction. The adapter links against Android API 29 for ARM and ARM64. `xlog/xlog_test.c` exercises filtering, formatting, truncation, and write results using a test logging backend.
