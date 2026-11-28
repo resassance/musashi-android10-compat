@@ -1,0 +1,4 @@
+service guiext-server /system/bin/guiext-server
+    class main
+    user system
+    group system graphics

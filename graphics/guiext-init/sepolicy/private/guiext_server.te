@@ -1,0 +1,10 @@
+type guiext_server, domain, coredomain;
+type guiext_server_exec, exec_type, file_type, system_file_type;
+type guiext_server_service, service_manager_type;
+
+init_daemon_domain(guiext_server)
+binder_use(guiext_server)
+add_service(guiext_server, guiext_server_service)
+
+allow guiext_server permission_service:service_manager find;
+allow guiext_server system_server:binder call;
