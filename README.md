@@ -33,6 +33,8 @@ g++ -std=c++17 -I graphics/dump-tunnel -I graphics/dump-tunnel/test/include \
 /tmp/musashi-dump-tunnel-test
 ```
 
+`graphics/service-manager/` adapts the stock ARM64 `guiext-server` call to Android 10's `IServiceManager`. It forwards the service name, Binder object, and isolation argument and supplies Android 10's default dump priority. The framework service manager still makes and returns the registration decision. Add `libmusashi_service_manager` to `PRODUCT_PACKAGES`. Apply `service-manager-symbols.map` with `patchelf --rename-dynamic-symbols` to the extracted `guiext-server` and add `libmusashi_service_manager.so` as its dependency. The stock daemon continues running after a registration error, so a runtime test must check that the service was actually registered. A device policy and a working Composer runtime remain unverified.
+
 ## MediaTek logging
 
 `xlog/` contains a Soong module for `libmusashi_xlog.so`. It provides `__xlog_buf_printf` for legacy drivers and forwards text messages through Android 10's `liblog`. A device build can add the module to `PRODUCT_PACKAGES` and add it to the dependencies of the affected vendor libraries during extraction. The adapter links against Android API 29 for ARM and ARM64. `xlog/xlog_test.c` exercises filtering, formatting, truncation, and write results using a test logging backend.

@@ -1,0 +1,10 @@
+cc_library_shared {
+    name: "libmusashi_service_manager",
+    compile_multilib: "both",
+    srcs: ["ServiceManagerCompat.cpp"],
+    shared_libs: [
+        "libbinder",
+        "libutils",
+    ],
+    cflags: ["-Wall", "-Wextra", "-Werror", "-fvisibility=hidden"],
+}
