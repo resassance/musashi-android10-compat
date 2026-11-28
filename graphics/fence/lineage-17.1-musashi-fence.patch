@@ -1,0 +1,24 @@
+diff --git a/libs/ui/Fence.cpp b/libs/ui/Fence.cpp
+--- a/libs/ui/Fence.cpp
++++ b/libs/ui/Fence.cpp
+@@ -44,6 +44,8 @@
+ Fence::Fence(base::unique_fd fenceFd) :
+     mFenceFd(std::move(fenceFd)) {
+ }
++
++Fence::~Fence() = default;
+ 
+ status_t Fence::wait(int timeout) {
+     ATRACE_CALL();
+diff --git a/libs/ui/include/ui/Fence.h b/libs/ui/include/ui/Fence.h
+--- a/libs/ui/include/ui/Fence.h
++++ b/libs/ui/include/ui/Fence.h
+@@ -144,7 +144,7 @@
+ private:
+     // Only allow instantiation using ref counting.
+     friend class LightRefBase<Fence>;
+-    ~Fence() = default;
++    ~Fence();
+ 
+     base::unique_fd mFenceFd;
+ };
