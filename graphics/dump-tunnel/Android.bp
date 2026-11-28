@@ -1,0 +1,10 @@
+cc_library_shared {
+    name: "libmusashi_dumptunnel",
+    compile_multilib: "both",
+    srcs: ["IDumpTunnel.cpp"],
+    shared_libs: [
+        "libbinder",
+        "libutils",
+    ],
+    cflags: ["-Wall", "-Wextra", "-Werror"],
+}

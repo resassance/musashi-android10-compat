@@ -21,6 +21,18 @@ c++ -std=c++17 graphics/graphic-buffer-lock-bridge.cpp graphics/graphic-buffer-l
 
 `graphics/fence/` puts the default `Fence` destructor out of line in `libui`, restoring the symbol used by `libgui_ext.so`. Android 10 still closes the owned descriptor through `unique_fd`. The layout and descriptor lifetime were checked on Linux and under ARM and ARM64 emulation. The stock Composer also requires MediaTek's private `IDumpTunnel` Binder interface through `libgui_ext.so`.
 
+`graphics/dump-tunnel/` provides the client-side `IDumpTunnel::asInterface` compatibility module. It uses Android 10 Binder to keep the stock local-interface and diagnostic reply behavior. The module belongs on the framework side, where the existing permission check can use system `libbinder`. Add `libmusashi_dumptunnel` to `PRODUCT_PACKAGES` and add `libmusashi_dumptunnel.so` as a dependency of the ARM and ARM64 copies of `libgui_ext.so` during extraction. The proxy was tested with synthetic endpoints and linked against the system Binder libraries from a reference LineageOS 17.1 build. Service startup remains a separate test.
+
+Run the synthetic endpoint tests on Linux with the LineageOS 17.1 source tree available at `ANDROID_BUILD_TOP`.
+
+```sh
+g++ -std=c++17 -I graphics/dump-tunnel -I graphics/dump-tunnel/test/include \
+  -I "$ANDROID_BUILD_TOP/system/core/libutils/include" \
+  graphics/dump-tunnel/IDumpTunnel.cpp graphics/dump-tunnel/test/dump-tunnel-test.cpp \
+  -o /tmp/musashi-dump-tunnel-test
+/tmp/musashi-dump-tunnel-test
+```
+
 ## MediaTek logging
 
 `xlog/` contains a Soong module for `libmusashi_xlog.so`. It provides `__xlog_buf_printf` for legacy drivers and forwards text messages through Android 10's `liblog`. A device build can add the module to `PRODUCT_PACKAGES` and add it to the dependencies of the affected vendor libraries during extraction. The adapter links against Android API 29 for ARM and ARM64. `xlog/xlog_test.c` exercises filtering, formatting, truncation, and write results using a test logging backend.
